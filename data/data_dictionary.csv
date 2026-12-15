@@ -1,0 +1,6 @@
+column,original signal,unit,meaning
+time,# Date and time,UTC,start of the 10-minute interval
+wind,Wind speed (m/s),m/s,10-minute mean nacelle wind speed
+direction,Wind direction (°),deg,10-minute mean wind direction
+power,Power (kW),kW,10-minute mean active power (target after 30 minutes)
+turbine,file name,-,turbine number 1 to 6

@@ -1,0 +1,7 @@
+{
+  "ridge_alpha": 0.1,
+  "boosting": {
+    "n_trees": 200,
+    "depth": 3
+  }
+}

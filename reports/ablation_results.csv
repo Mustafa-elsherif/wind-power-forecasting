@@ -1,0 +1,6 @@
+model,mae_all,nrmse_all,mae_normal,nrmse_normal,mae_after_restart,nrmse_after_restart,mae_stopped,nrmse_stopped
+keep all,144.68,10.53,145.86,10.53,124.43,10.05,111.48,10.98
+reset all,146.05,10.72,145.92,10.53,121.74,10.12,158.14,16.14
+reset power only,145.73,10.7,145.91,10.53,121.88,10.19,147.37,15.6
+reset wind only,145.15,10.57,145.88,10.53,123.78,10.01,127.48,12.03
+proposed + state features,144.88,10.61,145.91,10.52,125.13,10.07,116.96,13.2

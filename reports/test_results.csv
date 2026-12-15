@@ -1,0 +1,7 @@
+model,mae_all,nrmse_all,mae_normal,nrmse_normal,mae_after_restart,nrmse_after_restart,mae_stopped,nrmse_stopped
+persistence,145.51,11.1,149.71,11.23,124.26,11.24,11.76,4.97
+ridge (fixed history),144.56,10.45,146.5,10.55,129.91,10.57,84.17,6.3
+boosting (fixed history),144.68,10.53,145.86,10.53,124.43,10.05,111.48,10.98
+reset after restart,146.05,10.72,145.92,10.53,121.74,10.12,158.14,16.14
+operating-state aware,144.26,10.5,145.87,10.53,122.51,9.79,97.24,9.81
+proposed (selective),145.73,10.7,145.91,10.53,121.88,10.19,147.37,15.6

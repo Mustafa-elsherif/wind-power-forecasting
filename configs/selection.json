@@ -1,0 +1,5 @@
+{
+  "choice": "reset power",
+  "reset_power": true,
+  "reset_wind": false
+}

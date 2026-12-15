@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kelmarsh 30-minute wind power forecast</title>
+<style>
+  body { font-family: Arial, Helvetica, sans-serif; max-width: 820px; margin: 30px auto; padding: 0 16px; color: #222; }
+  h1 { font-size: 22px; margin-bottom: 4px; }
+  p.sub { color: #555; margin-top: 0; }
+  label { display: block; font-weight: bold; margin-top: 14px; font-size: 14px; }
+  small { font-weight: normal; color: #666; }
+  textarea, input { width: 100%; box-sizing: border-box; padding: 6px; font-size: 14px; border: 1px solid #999; }
+  textarea { height: 52px; font-family: Consolas, monospace; }
+  .row { display: flex; gap: 16px; }
+  .row > div { flex: 1; }
+  button { margin-top: 16px; padding: 8px 14px; font-size: 14px; cursor: pointer; border: 1px solid #333; background: #fff; }
+  button.main { background: #1f4e79; color: #fff; border-color: #1f4e79; }
+  #result { margin-top: 20px; border-top: 2px solid #1f4e79; padding-top: 12px; }
+  .big { font-size: 30px; font-weight: bold; color: #1f4e79; }
+  table { border-collapse: collapse; margin-top: 10px; }
+  td { padding: 4px 14px 4px 0; }
+  .error { color: #b00020; }
+</style>
+</head>
+<body>
+<h1>Kelmarsh wind turbine: power in 30 minutes</h1>
+<p class="sub">Enter the last 3 hours of 10-minute readings (18 values, oldest first). If the turbine restarted after a stop in the last 3 hours, enter how many minutes ago.</p>
+
+<div>
+  <span>Examples from the test period:</span>
+  <span id="examples"></span>
+</div>
+
+<label>Power, last 18 values <small>(kW)</small></label>
+<textarea id="power"></textarea>
+<label>Wind speed, last 18 values <small>(m/s)</small></label>
+<textarea id="wind"></textarea>
+<div class="row">
+  <div><label>Wind direction now <small>(degrees)</small></label><input id="direction" type="number"></div>
+  <div><label>Minutes since restart <small>(empty = no restart)</small></label><input id="restart" type="number"></div>
+</div>
+<button class="main" onclick="run()">Predict</button>
+
+<div id="result"></div>
+
+<script>
+const USE_API = ["localhost", "127.0.0.1"].includes(location.hostname);
+let MODEL = null;
+let actual = null;
+
+function list(id) {
+  return document.getElementById(id).value.split(/[\s,]+/).filter(x => x !== "").map(Number);
+}
+
+function fill(e) {
+  document.getElementById("power").value = e.power.join(", ");
+  document.getElementById("wind").value = e.wind.join(", ");
+  document.getElementById("direction").value = e.direction;
+  document.getElementById("restart").value = e.minutes_since_restart === null ? "" : e.minutes_since_restart;
+  actual = e.actual_kw;
+  document.getElementById("result").innerHTML = "";
+}
+
+function features(power, wind, dir, n, resetP, resetW) {
+  let P = power.slice().reverse(), W = wind.slice().reverse();
+  const H = MODEL.history, L = MODEL.lags;
+  const k = Math.max(n, 1);
+  if (k < H) {
+    for (let i = k; i < H; i++) {
+      if (resetP) P[i] = P[k - 1];
+      if (resetW) W[i] = W[k - 1];
+    }
+  }
+  const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
+  const rad = dir * Math.PI / 180;
+  return [...P.slice(0, L).map(x => x / 1000), mean(P) / 1000, ...W.slice(0, L), mean(W), Math.sin(rad), Math.cos(rad)];
+}
+
+function boost(m, x) {
+  const b = x.map((v, j) => m.edges[j].filter(e => e <= v).length);
+  let out = m.base;
+  for (const t of m.trees) {
+    let node = 0;
+    while (t[node].length === 2) node = b[t[node][0]] <= t[node][1] ? 2 * node + 1 : 2 * node + 2;
+    out += t[node][0];
+  }
+  return out;
+}
+
+function predictLocal(body) {
+  const H = MODEL.history;
+  const n = body.minutes_since_restart === null ? H : Math.min(Math.floor(body.minutes_since_restart / 10), H);
+  const s = MODEL.selection;
+  return {
+    forecast_kw: Math.round(boost(MODEL.selective, features(body.power, body.wind, body.direction, n, s.reset_power, s.reset_wind)) * 10) / 10,
+    fixed_history_kw: Math.round(boost(MODEL.fixed, features(body.power, body.wind, body.direction, n, false, false)) * 10) / 10,
+    history_reset: n < H,
+    reset_power: s.reset_power && n < H,
+    reset_wind: s.reset_wind && n < H
+  };
+}
+
+async function run() {
+  const r = document.getElementById("restart").value;
+  const body = {
+    power: list("power"),
+    wind: list("wind"),
+    direction: Number(document.getElementById("direction").value),
+    minutes_since_restart: r === "" ? null : Number(r)
+  };
+  const box = document.getElementById("result");
+  let res;
+  if (USE_API) {
+    const resp = await fetch("/predict", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    res = await resp.json();
+    if (!resp.ok) {
+      box.innerHTML = `<p class="error"><b>${res.error}</b><br>${res.details.join("<br>")}</p>`;
+      return;
+    }
+  } else {
+    if (body.power.length !== MODEL.history || body.wind.length !== MODEL.history) {
+      box.innerHTML = `<p class="error"><b>Invalid input</b><br>power and wind need exactly ${MODEL.history} values</p>`;
+      return;
+    }
+    res = predictLocal(body);
+  }
+  let used = "full history (no recent restart)";
+  if (res.history_reset) {
+    const parts = [];
+    if (res.reset_power) parts.push("power history before the restart was dropped");
+    if (res.reset_wind) parts.push("wind history before the restart was dropped");
+    if (!res.reset_power) parts.push("power history kept");
+    if (!res.reset_wind) parts.push("wind history kept");
+    used = parts.join(", ");
+  }
+  box.innerHTML = `
+    <div>Forecast for the 10 minutes ending 30 minutes from now:</div>
+    <div class="big">${res.forecast_kw} kW</div>
+    <table>
+      <tr><td>History used</td><td>${used}</td></tr>
+      <tr><td>Fixed-history model</td><td>${res.fixed_history_kw} kW</td></tr>
+      ${actual !== null ? `<tr><td>Actual value (example)</td><td>${actual} kW</td></tr>` : ""}
+    </table>`;
+}
+
+["power", "wind", "direction", "restart"].forEach(id => document.getElementById(id).addEventListener("input", () => { actual = null; }));
+
+fetch("model.json").then(r => r.json()).then(m => {
+  MODEL = m;
+  const box = document.getElementById("examples");
+  m.examples.forEach(e => {
+    const b = document.createElement("button");
+    b.textContent = e.name;
+    b.style.marginRight = "8px";
+    b.onclick = () => fill(e);
+    box.appendChild(b);
+  });
+  fill(m.examples[0]);
+});
+</script>
+</body>
+</html>
