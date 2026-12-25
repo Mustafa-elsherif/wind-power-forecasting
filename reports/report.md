@@ -2,7 +2,7 @@
 title: "Selective Use of Pre-Interruption History for Short-Term Wind Power Forecasting"
 ---
 
-**CET351 Machine Learning, group project.** Team: Mustafa Nabil (leader), Ahmed Alham Mahmoud, Mohamed Osama Emara, Omar Ahmed Wafik. Course coordinator: Dr. Mohanad Ayman. Teaching assistant: Eng. Ashraf A. Mohamed.
+**CET351 Machine Learning, group project.** Team: Mustafa Nabil (leader), Ahmed Alham Mahmoud, Mohamed Osama Emara, Omar Ahmed Wafik. Course coordinator: Dr. Mohanad Ayman. Teaching assistant: Eng. Ashraf Adel Mohamed.
 
 ## 1. Problem Definition
 
@@ -109,6 +109,22 @@ Test period, Jul-Dec 2020 (156,568 rows; 1,446 rows after 109 restarts; 4,492 ro
 
 ![Error after a restart](figures/error_after_restart.png){width=42%}
 
+**How the model decides** (notebook 10). The forecast starts at the training mean, 589 kW, and each of the 200 trees adds a small correction. The validation MAE falls from 600.2 kW with no trees to 283.5 after 10 and 151.5 after 200. The model depends mostly on recent power: if we shuffle the current power in the validation period, the MAE grows by 298.4 kW; for power 10 to 50 minutes ago the growth is 116.9, and for each wind input it is 35.0 or less. This is why resetting wind changes so little.
+
+The table explains one forecast, 20 minutes after a restart (kW). We follow the path in each tree and give each change to the input that was asked about.
+
+| Part | All history | Proposed |
+|---|---|---|
+| Start (training mean) | 589 | 589 |
+| Power now (668 kW) | +100 | +101 |
+| Power 10 to 50 minutes ago | -104 | -63 |
+| Mean power, 3 hours | -9 | -4 |
+| Wind speed inputs | +1 | +4 |
+| Wind direction | +19 | +23 |
+| **Forecast** | **596** | **650** |
+
+The reset weakens the pull of the old low power. This explains the decision, not the accuracy: the actual power was 528 kW, so here the fixed-history model was closer.
+
 ## 8. Validation
 
 - Chronological split, same dates for all turbines; the test period was used **once** (notebook 07).
@@ -150,13 +166,13 @@ Test period, Jul-Dec 2020 (156,568 rows; 1,446 rows after 109 restarts; 4,492 ro
 | Member | Responsible for | Files |
 |---|---|---|
 | Mustafa Nabil (leader) | Problem, related work and comparison, data loading, timestamp check | Notebooks 01 and 08, `src/data.py` |
-| Mohamed Osama Emara | Interruptions, event log checks, data analysis and preprocessing | Notebooks 02 and 03 |
+| Mohamed Osama Emara | Interruptions, event log checks, data analysis, explanation of the model decisions | Notebooks 02, 03 and 10 |
 | Ahmed Alham Mahmoud | Split, features, ridge and boosting from scratch, history selection | Notebooks 04, 05 and 06, `src/features.py`, `src/models.py` |
 | Omar Ahmed Wafik | Final test, saved pipeline, FastAPI backend, web page and demo | Notebooks 07 and 09, `src/metrics.py`, `src/pipeline.py`, `app/` |
 
 ## Use of AI tools
 
-We used an AI assistant in most parts of this project: writing the code in `src/`, the notebooks and `app/`, searching for related work, and drafting this report and the slides. The notebooks were run on our own computer, and every result in this report comes from them. Each member studied the part listed above and can explain its code.
+We used an AI assistant in most parts of this project: writing the code in `src/`, the notebooks and `app/`, searching for related work, and drafting this report and the slides. Every result in this report comes from the notebooks, run on the real Kelmarsh data. Each member studied the part listed above and can explain its code.
 
 ## References
 

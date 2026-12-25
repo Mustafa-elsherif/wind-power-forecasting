@@ -25,7 +25,7 @@ Forgetting the power helps after a restart, by about 2%, and costs a little the 
 
 All models, ridge regression and histogram boosting, are written from scratch in NumPy.
 
-**Team:** Mustafa Nabil (leader), Ahmed Alham Mahmoud, Mohamed Osama Emara, Omar Ahmed Wafik. CET351 Machine Learning, Dr. Mohanad Ayman and Eng. Ashraf A. Mohamed.
+**Team:** Mustafa Nabil (leader), Ahmed Alham Mahmoud, Mohamed Osama Emara, Omar Ahmed Wafik. CET351 Machine Learning, Dr. Mohanad Ayman and Eng. Ashraf Adel Mohamed.
 
 ## Run the app
 
@@ -67,7 +67,7 @@ We use all six turbines and the years 2019 and 2020. See `data/README.md` for th
 
 ```
 report.pdf, slides.pdf     report and presentation
-notebooks/                 01 to 09, run in order
+notebooks/                 01 to 10, run in order
 models/pipeline.pkl        preprocessing + trained models, used by the app
 app/backend/main.py        FastAPI service
 app/frontend/index.html    web page
@@ -83,7 +83,7 @@ Download the data first (see `data/README.md`). Then, on Windows (on Linux or Ma
 
 ```
 cd notebooks
-..\.venv\Scripts\python -m jupyter nbconvert --to notebook --execute --inplace 01_load_data.ipynb 02_interruptions.ipynb 03_eda.ipynb 04_split_and_features.ipynb 05_baselines.ipynb 06_selective_history.ipynb 07_final_test.ipynb 08_pipeline_diagram.ipynb 09_save_pipeline.ipynb
+..\.venv\Scripts\python -m jupyter nbconvert --to notebook --execute --inplace 01_load_data.ipynb 02_interruptions.ipynb 03_eda.ipynb 04_split_and_features.ipynb 05_baselines.ipynb 06_selective_history.ipynb 07_final_test.ipynb 08_pipeline_diagram.ipynb 09_save_pipeline.ipynb 10_explain_model.ipynb
 ```
 
 This takes about 20 minutes on a CPU (Ryzen 7 7435HS, 16 GB RAM). No GPU is needed.
