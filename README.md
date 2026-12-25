@@ -1,8 +1,31 @@
-# Selective Use of Pre-Interruption History for Short-Term Wind Power Forecasting
+# After a wind turbine restarts, which part of the past still helps?
 
-Machine Learning course project. We forecast the active power of each Kelmarsh wind turbine 30 minutes ahead from 10-minute SCADA data. After a turbine stops and restarts, the power history from before the stop can be misleading, while the wind history may still be useful. We test whether keeping only part of the history after a restart gives better forecasts than keeping everything or resetting everything.
+**Short-term wind power forecasting that keeps the wind it remembers and forgets the power it does not trust.**
 
-Team: Ahmed Alham Mahmoud, Mustafa Nabil, Mohamed Osama Emara, Omar Ahmed Wafik.
+[**Try the forecast**](https://mustafa-elsherif.github.io/wind-power-demo/) · [Report (PDF)](report.pdf) · [Slides (PDF)](slides.pdf) · [Report on this page](reports/report.md)
+
+![Power and forecast around a turbine's restart](reports/figures/restart_forecast_example.png)
+
+A forecast for the next half hour leans on the last hours. When a turbine stops, its power reads zero while the wind goes on blowing. Just after it starts again, the memory of power misleads and the memory of wind does not. We forecast the power of six turbines thirty minutes ahead and test four ways to treat the past after a restart: keep all of it, forget all of it, forget only the power, or forget only the wind.
+
+## What came out
+
+Six turbines of the Kelmarsh wind farm, 2019 and 2020, 631,584 readings and 642 stops. Mean error in kilowatts on the test months, for turbines of 2,050 kW:
+
+| Model | All readings | First 3 hours after a restart |
+|---|---:|---:|
+| Nothing changes (persistence) | 145.5 | 124.3 |
+| Ridge regression, all history | 144.6 | 129.9 |
+| Boosted trees, all history | 144.7 | 124.4 |
+| Boosted trees, forget everything | 146.1 | **121.7** |
+| Boosted trees that know the turbine's state | **144.3** | 122.5 |
+| Boosted trees, forget the power (our choice) | 145.7 | 121.9 |
+
+Forgetting the power helps after a restart, by about 2%, and costs a little the rest of the time. Forgetting everything does as well after a restart, and telling the model that the turbine has restarted does best overall. At half an hour ahead every gain over "nothing changes" is small. The report says when the choice helps, when it hurts, and how sure that is.
+
+All models, ridge regression and histogram boosting, are written from scratch in NumPy.
+
+**Team:** Ahmed Alham Mahmoud, Mustafa Nabil, Mohamed Osama Emara, Omar Ahmed Wafik. Machine Learning course, supervised by Dr. Ashraf Adel Mohamed.
 
 ## Data
 
@@ -48,5 +71,3 @@ uvicorn app.backend.main:app --port 8000
 - Health check: http://127.0.0.1:8000/health
 
 `POST /predict` takes the last 18 values (3 hours) of power and wind speed, the current wind direction and the minutes since the last restart (or `null`), and returns the forecast in kW.
-
-Online demo (same model, runs in the browser): https://mustafa-elsherif.github.io/wind-power-demo/
