@@ -14,7 +14,7 @@
   textarea { height: 52px; font-family: Consolas, monospace; }
   .row { display: flex; gap: 16px; }
   .row > div { flex: 1; }
-  button { margin-top: 16px; padding: 8px 14px; font-size: 14px; cursor: pointer; border: 1px solid #333; background: #fff; }
+  button { margin-top: 12px; padding: 8px 14px; font-size: 14px; cursor: pointer; border: 1px solid #333; background: #fff; }
   button.main { background: #1f4e79; color: #fff; border-color: #1f4e79; }
   #result { margin-top: 20px; border-top: 2px solid #1f4e79; padding-top: 12px; }
   .big { font-size: 30px; font-weight: bold; color: #1f4e79; }
@@ -28,7 +28,7 @@
 <p class="sub">Enter the last 3 hours of 10-minute readings (18 values, oldest first). If the turbine restarted after a stop in the last 3 hours, enter how many minutes ago.</p>
 
 <div>
-  <span>Examples from the test period:</span>
+  <span>Examples (from the test period):</span>
   <span id="examples"></span>
 </div>
 
@@ -45,7 +45,7 @@
 <div id="result"></div>
 
 <script>
-const USE_API = ["localhost", "127.0.0.1"].includes(location.hostname);
+const USE_API = !location.hostname.endsWith("github.io");  // the online demo has no server, so it runs the trees here
 let MODEL = null;
 let actual = null;
 
@@ -95,32 +95,53 @@ function predictLocal(body) {
   return {
     forecast_kw: Math.round(boost(MODEL.selective, features(body.power, body.wind, body.direction, n, s.reset_power, s.reset_wind)) * 10) / 10,
     fixed_history_kw: Math.round(boost(MODEL.fixed, features(body.power, body.wind, body.direction, n, false, false)) * 10) / 10,
+    typical_error_kw: MODEL.typical_error[n < H ? "after_restart" : "normal"],
     history_reset: n < H,
     reset_power: s.reset_power && n < H,
     reset_wind: s.reset_wind && n < H
   };
 }
 
+function check(body) {
+  const H = MODEL.history, out = [];
+  const bad = (x, a, b) => !(x >= a && x <= b);
+  if (body.power.length !== H) out.push(`power: needs ${H} values, not ${body.power.length}`);
+  if (body.wind.length !== H) out.push(`wind: needs ${H} values, not ${body.wind.length}`);
+  body.power.forEach((x, i) => { if (bad(x, -50, 2200)) out.push(`power value ${i + 1}: must be a number from -50 to 2200`); });
+  body.wind.forEach((x, i) => { if (bad(x, 0, 40)) out.push(`wind value ${i + 1}: must be a number from 0 to 40`); });
+  if (body.direction === null || bad(body.direction, 0, 360)) out.push("direction: must be a number from 0 to 360");
+  if (body.minutes_since_restart !== null && !(body.minutes_since_restart >= 0)) out.push("minutes since restart: must be 0 or more");
+  return out;
+}
+
 async function run() {
   const r = document.getElementById("restart").value;
+  const d = document.getElementById("direction").value;
   const body = {
     power: list("power"),
     wind: list("wind"),
-    direction: Number(document.getElementById("direction").value),
+    direction: d === "" ? null : Number(d),
     minutes_since_restart: r === "" ? null : Number(r)
   };
   const box = document.getElementById("result");
   let res;
   if (USE_API) {
-    const resp = await fetch("/predict", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    let resp;
+    try {
+      resp = await fetch("/predict", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    } catch {
+      box.innerHTML = `<p class="error"><b>The server does not answer.</b><br>Start it with the command in the README.</p>`;
+      return;
+    }
     res = await resp.json();
     if (!resp.ok) {
       box.innerHTML = `<p class="error"><b>${res.error}</b><br>${res.details.join("<br>")}</p>`;
       return;
     }
   } else {
-    if (body.power.length !== MODEL.history || body.wind.length !== MODEL.history) {
-      box.innerHTML = `<p class="error"><b>Invalid input</b><br>power and wind need exactly ${MODEL.history} values</p>`;
+    const problems = check(body);
+    if (problems.length) {
+      box.innerHTML = `<p class="error"><b>Invalid input</b><br>${problems.join("<br>")}</p>`;
       return;
     }
     res = predictLocal(body);
@@ -138,6 +159,7 @@ async function run() {
     <div>Forecast for the 10 minutes ending 30 minutes from now:</div>
     <div class="big">${res.forecast_kw} kW</div>
     <table>
+      <tr><td>Average error of the model</td><td>${res.typical_error_kw} kW ${res.history_reset ? "after a restart" : "in normal operation"} (test period)</td></tr>
       <tr><td>History used</td><td>${used}</td></tr>
       <tr><td>Fixed-history model</td><td>${res.fixed_history_kw} kW</td></tr>
       ${actual !== null ? `<tr><td>Actual value (example)</td><td>${actual} kW</td></tr>` : ""}
@@ -156,6 +178,13 @@ fetch("model.json").then(r => r.json()).then(m => {
     b.onclick = () => fill(e);
     box.appendChild(b);
   });
+  const bad = document.createElement("button");
+  bad.textContent = "Invalid input";
+  bad.onclick = () => {
+    const e = m.examples[0];
+    fill({ ...e, power: e.power.slice(1), wind: [-3, ...e.wind.slice(1)], actual_kw: null });
+  };
+  box.appendChild(bad);
   fill(m.examples[0]);
 });
 </script>

@@ -1,3 +1,5 @@
+# Makes model.json for the page (examples, and the trees for the online demo).
+# model.json is already in the repo. Run this only after training again.
 import sys
 import json
 import math
@@ -35,7 +37,7 @@ def example(row, name):
     }
 
 
-selection = json.load(open(ROOT / "configs" / "selection.json"))
+pipeline = pickle.load(open(ROOT / "models" / "pipeline.pkl", "rb"))
 tab = pd.read_parquet(ROOT / "data" / "processed" / "table.parquet")
 test = tab[(tab["split"] == "test") & (tab["turbine"] == 2)]
 normal = test[(test["normal"] == 1) & (test["p0"].between(800, 1200))].iloc[0]
@@ -50,9 +52,10 @@ for row, name in [(normal, "Normal operation"), (just, "20 minutes after a resta
 out = {
     "history": HISTORY,
     "lags": LAGS,
-    "selection": selection,
-    "selective": export(pickle.load(open(ROOT / "models" / "selective_boosting.pkl", "rb"))),
-    "fixed": export(pickle.load(open(ROOT / "models" / "fixed_boosting.pkl", "rb"))),
+    "selection": {"reset_power": pipeline.reset_power, "reset_wind": pipeline.reset_wind},
+    "typical_error": pipeline.typical_error,
+    "selective": export(pipeline.selective),
+    "fixed": export(pipeline.fixed),
     "examples": examples,
 }
 json.dump(out, open(Path(__file__).parent / "model.json", "w"))

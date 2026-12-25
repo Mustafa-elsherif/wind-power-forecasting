@@ -25,7 +25,37 @@ Forgetting the power helps after a restart, by about 2%, and costs a little the 
 
 All models, ridge regression and histogram boosting, are written from scratch in NumPy.
 
-**Team:** Ahmed Alham Mahmoud, Mustafa Nabil, Mohamed Osama Emara, Omar Ahmed Wafik. Machine Learning course, supervised by Dr. Ashraf Adel Mohamed.
+**Team:** Mustafa Nabil (leader), Ahmed Alham Mahmoud, Mohamed Osama Emara, Omar Ahmed Wafik. CET351 Machine Learning, Dr. Mohanad Ayman and Eng. Ashraf A. Mohamed.
+
+## Run the app
+
+You need Python 3.12 or newer. The trained pipeline is included, so there is nothing to download or train. Open a terminal in the project folder:
+
+Windows:
+
+```
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python -m uvicorn app.backend.main:app --port 8000
+```
+
+Linux or Mac:
+
+```
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m uvicorn app.backend.main:app --port 8000
+```
+
+The last command starts both the backend and the web page:
+
+- Web page: http://127.0.0.1:8000
+- API docs: http://127.0.0.1:8000/docs
+- Health check: http://127.0.0.1:8000/health
+
+On the page, press an example and then **Predict**. The button "Invalid input" shows how wrong input is handled.
+
+`POST /predict` takes the last 18 values (3 hours) of power and wind speed, the current wind direction and the minutes since the last restart (or `null`), and returns the forecast in kW.
 
 ## Data
 
@@ -37,37 +67,23 @@ We use all six turbines and the years 2019 and 2020. See `data/README.md` for th
 
 ```
 report.pdf, slides.pdf     report and presentation
-data/                      data/README.md (download link), data_dictionary.csv
-notebooks/                 01 to 08, run in order
-src/                       data loading, features, models (written from scratch), metrics
-configs/                   split plan, chosen settings, chosen history
-models/                    saved models
-reports/                   result tables and figures
+notebooks/                 01 to 09, run in order
+models/pipeline.pkl        preprocessing + trained models, used by the app
 app/backend/main.py        FastAPI service
 app/frontend/index.html    web page
+src/                       data loading, features, models (written from scratch), metrics, pipeline
+configs/                   split plan, chosen settings, chosen history
+data/                      data/README.md (download link), data_dictionary.csv
+reports/                   report text, result tables and figures
 ```
 
-## Run the notebooks
+## Run the notebooks (only to train again)
+
+Download the data first (see `data/README.md`). Then, on Windows (on Linux or Mac use `../.venv/bin/python`):
 
 ```
-python -m venv .venv
-.venv\Scripts\activate          (Linux/Mac: source .venv/bin/activate)
-pip install -r requirements.txt
 cd notebooks
-jupyter nbconvert --to notebook --execute --inplace 0*.ipynb
+..\.venv\Scripts\python -m jupyter nbconvert --to notebook --execute --inplace 01_load_data.ipynb 02_interruptions.ipynb 03_eda.ipynb 04_split_and_features.ipynb 05_baselines.ipynb 06_selective_history.ipynb 07_final_test.ipynb 08_pipeline_diagram.ipynb 09_save_pipeline.ipynb
 ```
 
-Notebooks 05 to 07 train the boosting models and take about 30 minutes in total.
-
-## Run the app
-
-```
-python app/frontend/make_model_json.py
-uvicorn app.backend.main:app --port 8000
-```
-
-- Web page: http://127.0.0.1:8000
-- API docs: http://127.0.0.1:8000/docs
-- Health check: http://127.0.0.1:8000/health
-
-`POST /predict` takes the last 18 values (3 hours) of power and wind speed, the current wind direction and the minutes since the last restart (or `null`), and returns the forecast in kW.
+This takes about 20 minutes on a CPU (Ryzen 7 7435HS, 16 GB RAM). No GPU is needed.

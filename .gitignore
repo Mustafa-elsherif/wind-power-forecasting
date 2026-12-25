@@ -3,5 +3,7 @@ __pycache__/
 .ipynb_checkpoints/
 data/raw/*.zip
 data/raw/*.csv
-data/processed/
+data/processed/*
+!data/processed/.gitkeep
 *.log
+*.zip

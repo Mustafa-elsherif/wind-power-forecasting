@@ -2,7 +2,7 @@
 title: "Selective Use of Pre-Interruption History for Short-Term Wind Power Forecasting"
 ---
 
-**Machine Learning course project.** Team: Ahmed Alham Mahmoud, Mustafa Nabil, Mohamed Osama Emara, Omar Ahmed Wafik. Supervisor: Dr. Ashraf Adel Mohamed.
+**CET351 Machine Learning, group project.** Team: Mustafa Nabil (leader), Ahmed Alham Mahmoud, Mohamed Osama Emara, Omar Ahmed Wafik. Course coordinator: Dr. Mohanad Ayman. Teaching assistant: Eng. Ashraf A. Mohamed.
 
 ## 1. Problem Definition
 
@@ -18,20 +18,24 @@ Turbines often stop for a while (maintenance, cable unwinding, faults, grid loss
 
 **Success.** Overall MAE (kW) and capacity-normalised RMSE (nRMSE, % of 2050 kW), the same errors during normal operation and in the first 3 hours after a restart, and how often the selective history is better or worse than the fixed history.
 
-## 2. Related Work
+## 2. Related Work and Comparison
 
-| Work | What they did | Data | Result |
+| Work | Method | Data and task | Reported result |
 |---|---|---|---|
-| Meisenbacher et al., 2025 [1] | Compared autoregressive deep learning models (which use past power) with power-curve models (weather only) when turbines have regular and irregular (redispatch) shutdowns | Two 1.5 MW onshore turbines in Germany, day-ahead | Power-curve models had lower error, needed less data cleaning and were cheaper, because shutdowns spoil the past power values |
-| UniWind, 2026 [2] | Operating-state-aware model: rule-based state labels (shutdown, curtailment, regular) and a state-aware correction of the forecast | Wind farm data, day-ahead | Argues that models which mix operating states with weather effects make worse forecasts, and models the state explicitly |
-| Heteroscedastic GP, 2025 [3] | Probabilistic power curve with Gaussian processes; used the Kelmarsh status/event file to remove stops, standbys and warnings before training | Kelmarsh, one turbine, 2016-2021 | Used the event log to remove abnormal periods, because they distort the wind-power relation |
-| Weibull SDE, 2026 [4] | Long-horizon wind power forecasting with stochastic differential equations after a 4-step cleaning of SCADA data | Kelmarsh, six turbines, 2017-2021 | Shows that raw Kelmarsh data contains stops, dropouts and curtailment that must be handled first |
-| MSKC, 2026 [5] | Ramp prediction on Kelmarsh and Penmanshiel SCADA | Kelmarsh 2024 | Near-zero power at high wind was downtime, not curtailment, in 96% of cases, so low power alone is not a curtailment signal |
-| Friedman, 2001 [6]; Hoerl & Kennard, 1970 [7] | Gradient boosting with regression trees; ridge regression | General methods | The two learners we implement ourselves |
+| Meisenbacher et al., 2025 [1] | Deep learning that uses past power, against power-curve models that use only weather | Two 1.5 MW turbines in Germany with many shutdowns, day-ahead | Power-curve model AutoWP: nMAE 0.69 and 0.61. Best model with past power: 0.73 and 0.66 |
+| UniWind, 2026 [2] | Model that knows the operating state (shutdown, curtailment, regular) | **Kelmarsh**, whole farm (12.3 MW), day-ahead, weather forecasts | MAE 1.33 MW (10.8% of capacity), RMSE 1.79 MW (14.6%). LightGBM: MAE 1.47 MW |
+| Fourier Geometric, 2026 [3] | Graph model with SCADA and weather data | **Kelmarsh**, per turbine, 1 to 3 hours ahead, test year 2020 | MAE about 175.6 kW (8.6% of capacity) |
+| Heteroscedastic GP, 2025 [4] | Probabilistic power curve; the event log is used to remove stops and warnings | **Kelmarsh**, one turbine, 2016-2021 | NLPD 6.94, against 7.20 for a standard GP |
+| Weibull SDE, 2026 [5] | Wind simulation and an XGBoost power curve, after removing rows with zero power in good wind | **Kelmarsh**, turbine 1, one month ahead | CRPS 1.57 m/s for wind; monthly energy 7% too low |
+| MSKC, 2026 [6] | Predicts the class of a power ramp 30 minutes ahead | **Kelmarsh** and Penmanshiel, 2024 | Macro-F1 0.273. Near-zero power in high wind was downtime, not curtailment, in 96% of cases |
+| **Ours, proposed** | Gradient boosting that resets the power history after a restart | **Kelmarsh**, per turbine, 30 minutes ahead, test Jul-Dec 2020 | MAE 145.7 kW (7.1% of capacity), nRMSE 10.7% |
+| **Ours, persistence** | Last power value | Same test rows | MAE 145.5 kW (7.1%), nRMSE 11.1% |
+
+The percentages of capacity for [2] and [3] are our calculation from their numbers. **Our lower error does not mean a better model:** we forecast only 30 minutes ahead, and the error grows with the horizon. The fair comparison is with our own baselines on the same test rows (Section 7). The two learners we wrote are standard methods: gradient boosting [7] and ridge regression [8].
 
 ## 3. Research Gap
 
-Earlier work either **removes** stop periods from the training data [3, 4], treats past power as unreliable and drops it [1], or **adds the operating state** as an input [2]. All of them treat the history as one block. We did not find work that, after an observed restart, treats the **power history and the wind history separately** and checks which part is still useful. This is the question the supervisor asked us to study.
+Earlier work either **removes** stop periods from the training data [4, 5], treats past power as unreliable and drops it [1], or **adds the operating state** as an input [2]. All of them treat the history as one block. We did not find work that, after an observed restart, treats the **power history and the wind history separately** and checks which part is still useful. This is the question Eng. Ashraf asked us to study.
 
 ## 4. Contribution
 
@@ -39,13 +43,15 @@ Earlier work either **removes** stop periods from the training data [3, 4], trea
 2. **Selective history:** after a restart we try four choices (keep all, reset power, reset wind, reset all). The choice is made on held-out blocks of the training year, using the error after restarts.
 3. **A fair comparison** with persistence, ridge, gradient boosting, a reset-all model and an operating-state-aware model, plus ablations and the share of cases where the selective history helps or hurts.
 
-**What we reused:** the Kelmarsh dataset [8], the general ridge and gradient boosting methods [6, 7]. All models (ridge, gradient boosting with histogram trees) are written by us in NumPy; no ready-made model library is used.
+**What we reused:** the Kelmarsh dataset [9] and the general ridge and gradient boosting methods [7, 8]. Both are written from scratch in NumPy (`src/models.py`); no ready-made model library is used.
 
 ## 5. Data and Preprocessing
 
-**Dataset.** Kelmarsh wind farm, version 4 [8], licence CC BY 4.0: https://zenodo.org/records/16807551. Six Senvion MM92 turbines (2.05 MW). We use **2019 and 2020** and **all six turbines**: the four signals we need are available for all of them in these years. That gives 631,584 rows (10-minute means) and 16,237 events.
+**Dataset.** Kelmarsh wind farm, version 4 [9], licence CC BY 4.0: https://zenodo.org/records/16807551. Six Senvion MM92 turbines (2.05 MW). We use **2019 and 2020** and **all six turbines**: the four signals we need are available for all of them in these years. That gives 631,584 rows (10-minute means) and 16,237 events.
 
 **Data dictionary** (`data/data_dictionary.csv`): time (start of the 10-minute interval, UTC), wind (m/s), direction (deg), power (kW), turbine (1-6).
+
+**Target distribution.** This is regression, so there are no classes. Power has mean 642 kW, median 412 kW and standard deviation 638 kW. It is 0 kW or less in 10.2% of rows and 2,000 kW or more in 5.4%. Wind, direction and power are missing in 0.51% of rows.
 
 **Timestamp check.** Around long stops, the row labelled with the stop start minute already has lower power (191 kW vs 499 kW before) and the next row is zero. So the timestamp marks the **start** of the interval, and a row is known 10 minutes after its timestamp.
 
@@ -59,7 +65,7 @@ Earlier work either **removes** stop periods from the training data [3, 4], trea
 
 ## 6. Method and Model Design
 
-![Pipeline](figures/pipeline.png){width=95%}
+![Steps of the project](figures/pipeline.png){width=80%}
 
 **Features at the forecast origin** (16): power in the last 6 rows (1 hour), mean power over the last 3 hours, wind in the last 6 rows, mean wind over 3 hours, sin and cos of the current wind direction. No future wind is used.
 
@@ -67,11 +73,13 @@ Earlier work either **removes** stop periods from the training data [3, 4], trea
 
 **Selective history.** If a restart happened less than 3 hours ago, "reset" replaces the values from before the restart with the first value after it. Power and wind can be reset separately, which gives four choices.
 
-**Models compared.** (1) Persistence: the forecast is the last power value. (2) Ridge and (3) gradient boosting with a fixed 3-hour history. (4) Reset model: reset all history after a restart. (5) Operating-state-aware model: fixed history plus the two status features. (6) Proposed: gradient boosting with the history choice selected on training blocks. Gradient boosting: 200 trees, depth 3, learning rate 0.1, 32 bins.
+**Models compared.** (1) Persistence: the forecast is the last power value. (2) Ridge and (3) gradient boosting with a fixed 3-hour history. (4) Reset model: reset all history after a restart. (5) Operating-state-aware model: fixed history plus the two status features. (6) Proposed: gradient boosting with the history choice selected on training blocks. Gradient boosting: 200 trees, depth 3, learning rate 0.1, 32 bins, at least 50 rows per leaf.
 
 **Chronological split** (same dates for all turbines, `configs/split_plan.csv`): train 2019 (313,591 rows, 308 restarts), validation Jan-Jun 2020 (153,819 rows, 208 restarts), test Jul-Dec 2020 (156,568 rows, 122 restarts). A row is kept only if its target is in the same period, so no training target reaches into later periods.
 
-**Tuning and selection.** Ridge alpha and tree depth are chosen by nRMSE on the validation period (alpha 0.1, depth 3; the values were almost the same). The history choice is made **inside 2019**: train on the months before a block, score the rows after restarts in the block (Jul-Sep and Oct-Dec 2019). Mean MAE after restart: reset power 87.6, reset all 87.9, keep all 90.8, reset wind 91.1 kW. So the selected history is **reset power, keep wind**.
+**Tuning and selection.** Ridge alpha and tree depth are chosen by nRMSE on the validation period. Alpha 0.1, 10, 1000 and 100000 gave 11.34, 11.34, 11.35 and 12.21; depth 3 and 4 both gave 11.36. We took alpha 0.1 and depth 3. The history choice is made **inside 2019**: train on the months before a block, score the rows after restarts in the block (Jul-Sep and Oct-Dec 2019). Mean MAE after restart: reset power 87.6, reset all 87.9, keep all 90.8, reset wind 91.1 kW. So the selected history is **reset power, keep wind**.
+
+**Saved pipeline.** `models/pipeline.pkl` holds the preprocessing and the trained models in one object (`src/pipeline.py`). It takes raw readings and returns the forecast.
 
 ## 7. Results and Discussion
 
@@ -99,7 +107,7 @@ Test period, Jul-Dec 2020 (156,568 rows; 1,446 rows after 109 restarts; 4,492 ro
 - During normal operation all models are almost the same (145.9 kW), as expected: the history choice only changes rows near a restart.
 - Persistence has a low MAE but a higher nRMSE: it is good when power does not change but makes big errors when it does.
 
-![Error after a restart](figures/error_after_restart.png){width=60%}
+![Error after a restart](figures/error_after_restart.png){width=42%}
 
 ## 8. Validation
 
@@ -107,32 +115,65 @@ Test period, Jul-Dec 2020 (156,568 rows; 1,446 rows after 109 restarts; 4,492 ro
 - Scalers, bins, settings and the history choice were fitted on training or validation data only.
 - Overfitting check (proposed model): train MAE 145.1 kW, test MAE 145.7 kW, so no overfitting.
 - Results are given for all rows, normal operation, after restart and while stopped, and as better/worse shares per row and per restart.
-- Reproducibility: all notebooks run from start to end with one command and give the same numbers (boosting has no randomness; the EDA sample uses `random_state=42`).
+- Reproducibility: notebooks 02 to 09 were run again in order on a second computer and gave exactly the same result tables. The boosting has no randomness, and the EDA sample uses `random_state=42`.
 
-## 9. Limitations and Future Work
+## 9. Experimental Setup
 
-**Limitations.** One wind farm and two years only; 109 test restarts is a small number, so the small gain may be noise. Only one fixed reset rule (replace with the first value after restart) and one 3-hour window. No weather forecast is used. The model is worse when a new stop starts soon after a restart. We do not reconstruct the power that curtailment removed.
+| Item | Value |
+|---|---|
+| Machine | AMD Ryzen 7 7435HS, 16 GB RAM, Windows. Training uses the CPU only |
+| Python | 3.12.10 |
+| Libraries | NumPy 2.5.5, pandas 3.1.2, PyArrow 26.0.1, Matplotlib 3.11.2, FastAPI 0.168.1, Pydantic 2.14.4, Uvicorn 0.57.0 |
+| Training time | About 80 seconds for one boosting model on 2019. Tuning (05) 3 minutes, history selection (06) 7 minutes, final models and ablations (07) 9.5 minutes |
 
-**Future work.** Apply the reset only when the turbine is running (combine it with the stop flag). Choose the history per time-since-restart (for example reset for the first hour only). Use more years and the other Kelmarsh signals. Add a confidence interval and test it on other wind farms.
+## 10. Web Application
+
+![App architecture](figures/app_architecture.png){width=85%}
+
+- **Backend (FastAPI).** The saved pipeline is loaded once, when the server starts, so the app uses the same preprocessing as in training. `POST /predict` takes the last 18 values of power and wind, the wind direction and the minutes since the last restart. A Pydantic schema checks the input, and wrong input returns code 422 with a clear message. `GET /health` shows that the model is loaded and `/docs` is the API page.
+- **Frontend (HTML and JavaScript).** Labelled inputs, three real examples from the test period, one invalid example and a Predict button. The result shows the forecast in kW, the average test error of the model and which history was used.
+
+<div class="shots">
+<img src="figures/app_prediction.png"><img src="figures/app_invalid.png">
+</div>
+
+*Left: forecast 20 minutes after a restart. Right: invalid input (17 power values and a negative wind speed).*
+
+## 11. Limitations and Future Work
+
+**Limitations.** One wind farm and two years only; 109 test restarts is a small number, so the small gain may be noise. Only one fixed reset rule (replace with the first value after restart) and one 3-hour window. No weather forecast is used. The model is worse when a new stop starts soon after a restart, and the app does not ask whether the turbine is stopped now. We do not reconstruct the power that curtailment removed.
+
+**Future work.** Apply the reset only when the turbine is running (combine it with the stop flag). Choose the history per time-since-restart (for example reset for the first hour only). Use more years, add a confidence interval and test on other wind farms.
+
+## 12. Team Contributions
+
+| Member | Responsible for | Files |
+|---|---|---|
+| Mustafa Nabil (leader) | Problem, related work and comparison, data loading, timestamp check | Notebooks 01 and 08, `src/data.py` |
+| Mohamed Osama Emara | Interruptions, event log checks, data analysis and preprocessing | Notebooks 02 and 03 |
+| Ahmed Alham Mahmoud | Split, features, ridge and boosting from scratch, history selection | Notebooks 04, 05 and 06, `src/features.py`, `src/models.py` |
+| Omar Ahmed Wafik | Final test, saved pipeline, FastAPI backend, web page and demo | Notebooks 07 and 09, `src/metrics.py`, `src/pipeline.py`, `app/` |
+
+## Use of AI tools
+
+We used an AI assistant in most parts of this project: writing the code in `src/`, the notebooks and `app/`, searching for related work, and drafting this report and the slides. The notebooks were run on our own computer, and every result in this report comes from them. Each member studied the part listed above and can explain its code.
 
 ## References
 
 [1] S. Meisenbacher et al., "On autoregressive deep learning models for day-ahead wind power forecasts with irregular shutdowns due to redispatching," *at - Automatisierungstechnik*, 73(10), 752-766, 2025. doi:10.1515/auto-2024-0171
 
-[2] "UniWind: Day-Ahead Wind Power Forecasting via Physics-Informed State Routing," arXiv:2607.01670, 2026.
+[2] R. Xu et al., "UniWind: Toward Unified Day-Ahead Wind Power Forecasting via Physics-Informed State Routing," arXiv:2607.01670, 2026.
 
-[3] "Probabilistic Wind Power Modelling via Heteroscedastic Non-Stationary Gaussian Processes," arXiv:2505.09026, 2025.
+[3] S. Piao et al., "Fourier Geometric Wind Power Forecasting with Numerical Weather Prediction," arXiv:2607.17095, 2026.
 
-[4] "Weibull-Stationary Stochastic Differential Equations for Conditional Long-Horizon Wind Power Forecasting," arXiv:2606.12097, 2026.
+[4] D. Ladopoulou, D. M. Hong and P. Dellaportas, "Probabilistic Wind Power Modelling via Heteroscedastic Non-Stationary Gaussian Processes," arXiv:2505.09026, 2025.
 
-[5] "Minimum-Sufficient Knowledge and Computation for Wind Energy Predictive Analysis," arXiv:2611.08558, 2026.
+[5] L. Di Persio and M. Ghadiri, "Weibull-Stationary Stochastic Differential Equations for Conditional Long-Horizon Wind Power Forecasting," arXiv:2606.12097, 2026.
 
-[6] J. H. Friedman, "Greedy function approximation: a gradient boosting machine," *Annals of Statistics*, 29(5), 1189-1232, 2001.
+[6] P. Sengupta, A. S. Varde and E. J. Njor, "Minimum-Sufficient Knowledge and Computation for Wind Energy Predictive Analysis," arXiv:2611.08558, 2026.
 
-[7] A. E. Hoerl and R. W. Kennard, "Ridge regression: biased estimation for nonorthogonal problems," *Technometrics*, 12(1), 55-67, 1970.
+[7] J. H. Friedman, "Greedy function approximation: a gradient boosting machine," *Annals of Statistics*, 29(5), 1189-1232, 2001.
 
-[8] Cubico Sustainable Investments, "Kelmarsh wind farm data," version 4, Zenodo, 2025. https://zenodo.org/records/16807551 (CC BY 4.0).
+[8] A. E. Hoerl and R. W. Kennard, "Ridge regression: biased estimation for nonorthogonal problems," *Technometrics*, 12(1), 55-67, 1970.
 
-## Use of AI tools
-
-We used an AI assistant to help with parts of the code structure, checking the analysis and editing the text of this report. All design decisions, results and conclusions were checked by the team, and every number in this report comes from our notebooks.
+[9] Cubico Sustainable Investments, "Kelmarsh wind farm data," version 4, Zenodo, 2025. https://zenodo.org/records/16807551 (CC BY 4.0).
