@@ -23,7 +23,7 @@ def request(e):
     return {k: e[k] for k in ("power", "wind", "direction", "minutes_since_restart")}
 
 
-def test_the_forecast_of_the_report():
+def test_a_known_forecast():
     after_restart = next(e for e in pipeline.examples if e["minutes_since_restart"] == 20)
     answer = pipeline.predict(**request(after_restart))
     assert answer["forecast_kw"] == 650.1

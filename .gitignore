@@ -2,10 +2,7 @@
 __pycache__/
 .pytest_cache/
 .ruff_cache/
-.ipynb_checkpoints/
 dist/
 data/raw/*
-data/processed/*
 !.gitkeep
-models/*
 *.log

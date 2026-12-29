@@ -1,6 +1,6 @@
 # Wind turbine power, 30 minutes ahead
 
-[**Try it**](https://mustafa-elsherif.github.io/wind-power-forecasting/) &nbsp;|&nbsp; [Report](docs/report.pdf) &nbsp;|&nbsp; [Slides](docs/slides.pdf) &nbsp;|&nbsp; [![ci](https://github.com/Mustafa-elsherif/wind-power-forecasting/actions/workflows/ci.yml/badge.svg)](https://github.com/Mustafa-elsherif/wind-power-forecasting/actions/workflows/ci.yml)
+[**Try it**](https://mustafa-elsherif.github.io/wind-power-forecasting/) &nbsp;|&nbsp; [Method and full results](docs/method.md) &nbsp;|&nbsp; [![ci](https://github.com/Mustafa-elsherif/wind-power-forecasting/actions/workflows/ci.yml/badge.svg)](https://github.com/Mustafa-elsherif/wind-power-forecasting/actions/workflows/ci.yml)
 
 A wind turbine stops, stands still, and starts again. Its last three hours now contain readings from before the stop. Should a forecasting model still trust them?
 
@@ -66,7 +66,7 @@ Put the two archives named in [data/README.md](data/README.md) in `data/raw`, th
 python -m windpower.study --raw data/raw
 ```
 
-It takes about 20 minutes on a laptop, without a GPU, and rewrites `configs/`, `results/` and `web/model.json`. The [notebooks](notebooks) show the same steps with the exploration around them.
+It takes about 20 minutes on a laptop, without a GPU, and rewrites `configs/`, `results/` and `web/model.json`.
 
 ## What is where
 
@@ -76,21 +76,17 @@ It takes about 20 minutes on a laptop, without a GPU, and rewrites `configs/`, `
 | `web/` | The page. It runs the same trees in JavaScript, with no server |
 | `api/` | The FastAPI service |
 | `tests/` | 20 tests, among them: Python and the browser give the same forecast on 400 random cases |
-| `notebooks/` | Ten notebooks, from raw data to why the model gave one forecast |
 | `results/` | Every table behind the numbers above |
-| `docs/` | Report, slides and figures |
+| `docs/` | [The method](docs/method.md): periods, choices and errors in full |
 
 ## Limits
 
 One wind farm and two years. 109 restarts is a small sample, so the 2% could be luck. No weather forecast is used. At 30 minutes, "no change from now" is hard to beat on average error; the models win on large errors (10.5% against 11.1% of capacity, root mean square). The model was not tested on other turbine types.
 
-## Team
+## Licence
 
-| | |
-|---|---|
-| Mustafa Nabil (lead) | Problem, related work, data loading |
-| Ahmed Alham Mahmoud | Features, ridge and boosting from scratch, choice of history |
-| Mohamed Osama Emara | Stops and event log, exploration, explanation of the model |
-| Omar Ahmed Wafik | Final test, saved pipeline, first service and page |
+Built by [Mustafa ElSherif](https://github.com/Mustafa-elsherif). [MIT](LICENSE).
+
+The question and the experiment began as a [study with Ahmed Alham Mahmoud, Mohamed Osama Emara and Omar Ahmed Wafik](https://github.com/Mustafa-elsherif/wind-power-forecasting/tree/416b920). This version is a rebuild that uses the models trained there.
 
 Data: [Kelmarsh wind farm](https://zenodo.org/records/16807551), Cubico Sustainable Investments, CC BY 4.0. Typeface: Hanken Grotesk, [SIL Open Font License](web/fonts/OFL.txt).
