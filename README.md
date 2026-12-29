@@ -1,89 +1,96 @@
-# After a wind turbine restarts, which part of the past still helps?
+# Wind turbine power, 30 minutes ahead
 
-**Short-term wind power forecasting that keeps the wind it remembers and forgets the power it does not trust.**
+[**Try it**](https://mustafa-elsherif.github.io/wind-power-forecasting/) &nbsp;|&nbsp; [Report](docs/report.pdf) &nbsp;|&nbsp; [Slides](docs/slides.pdf) &nbsp;|&nbsp; [![ci](https://github.com/Mustafa-elsherif/wind-power-forecasting/actions/workflows/ci.yml/badge.svg)](https://github.com/Mustafa-elsherif/wind-power-forecasting/actions/workflows/ci.yml)
 
-[**Try the forecast**](https://mustafa-elsherif.github.io/wind-power-demo/) · [Report (PDF)](report.pdf) · [Slides (PDF)](slides.pdf) · [Report on this page](reports/report.md)
+A wind turbine stops, stands still, and starts again. Its last three hours now contain readings from before the stop. Should a forecasting model still trust them?
 
-![Power and forecast around a turbine's restart](reports/figures/restart_forecast_example.png)
+This project answers with 631,584 ten-minute readings from the six turbines of the Kelmarsh wind farm in England, and with models written from scratch in NumPy.
 
-A forecast for the next half hour leans on the last hours. When a turbine stops, its power reads zero while the wind goes on blowing. Just after it starts again, the memory of power misleads and the memory of wind does not. We forecast the power of six turbines thirty minutes ahead and test four ways to treat the past after a restart: keep all of it, forget all of it, forget only the power, or forget only the wind.
+[![Three hours of power and wind readings that can be dragged, with the two forecasts](docs/preview.jpg)](https://mustafa-elsherif.github.io/wind-power-forecasting/)
 
 ## What came out
 
-Six turbines of the Kelmarsh wind farm, 2019 and 2020, 631,584 readings and 642 stops. Mean error in kilowatts on the test months, for turbines of 2,050 kW:
+Mean error in kW on July to December 2020, which no model had seen (156,568 forecasts, turbines of 2,050 kW).
 
-| Model | All readings | First 3 hours after a restart |
-|---|---:|---:|
-| Nothing changes (persistence) | 145.5 | 124.3 |
-| Ridge regression, all history | 144.6 | 129.9 |
-| Boosted trees, all history | 144.7 | 124.4 |
-| Boosted trees, forget everything | 146.1 | **121.7** |
-| Boosted trees that know the turbine's state | **144.3** | 122.5 |
-| Boosted trees, forget the power (our choice) | 145.7 | 121.9 |
+| Model | Normal running | First 3 hours after a restart | While stopped |
+|---|---:|---:|---:|
+| No change from now | 149.7 | 124.3 | **11.8** |
+| Ridge, keeps everything | 146.5 | 129.9 | 84.2 |
+| Boosted trees, keep everything | 145.9 | 124.4 | 111.5 |
+| **Boosted trees, forget the old power** | 145.9 | 121.9 | 147.4 |
+| Boosted trees, forget power and wind | 145.9 | **121.7** | 158.1 |
+| Boosted trees, told when the turbine is stopped | 145.9 | 122.5 | 97.2 |
 
-Forgetting the power helps after a restart, by about 2%, and costs a little the rest of the time. Forgetting everything does as well after a restart, and telling the model that the turbine has restarted does best overall. At half an hour ahead every gain over "nothing changes" is small. The report says when the choice helps, when it hurts, and how sure that is.
+- **Old power misleads, but only a little.** Forgetting it cuts the error after a restart by 2%. It was closer after 42% of the 109 restarts and further off after 39%.
+- **Old wind does not.** The wind keeps blowing while a turbine stands still. Forgetting it as well changes almost nothing.
+- **Forgetting costs during a stop.** When a second stop follows soon, the model has lost the zeros that would have warned it. Telling the model that the turbine is stopped works almost as well after restarts and far better during stops.
 
-All models, ridge regression and histogram boosting, are written from scratch in NumPy.
+## How it works
 
-**Team:** Mustafa Nabil (leader), Ahmed Alham Mahmoud, Mohamed Osama Emara, Omar Ahmed Wafik. CET351 Machine Learning, Dr. Mohanad Ayman and Eng. Ashraf Adel Mohamed.
-
-## Run the app
-
-You need Python 3.12 or newer. The trained pipeline is included, so there is nothing to download or train. Open a terminal in the project folder:
-
-Windows:
-
-```
-python -m venv .venv
-.venv\Scripts\python -m pip install -r requirements.txt
-.venv\Scripts\python -m uvicorn app.backend.main:app --port 8000
+```mermaid
+flowchart LR
+  A[Turbine readings<br>every 10 minutes] --> C[Last 3 hours<br>per forecast]
+  B[Event log] --> D[Stops of<br>10 minutes or more] --> C
+  C --> E{Restarted in<br>the last 3 hours?}
+  E -- no --> F[Boosted trees]
+  E -- yes --> G[Power from before the stop<br>becomes the first power after it] --> F
+  F --> H[Power in 30 minutes]
 ```
 
-Linux or Mac:
+1. A reading counts only once its ten minutes are over, so nothing from the future enters. [A test](tests/test_features.py) changes the future and checks that no input moves.
+2. Stops come from the event log, not from low power. 57,492 readings without power are simply calm weather.
+3. Models train on 2019. Settings are chosen on January to June 2020, and what to forget on blocks inside 2019. The test period is scored once.
 
-```
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python -m uvicorn app.backend.main:app --port 8000
-```
+## Use it
 
-The last command starts both the backend and the web page:
-
-- Web page: http://127.0.0.1:8000
-- API docs: http://127.0.0.1:8000/docs
-- Health check: http://127.0.0.1:8000/health
-
-On the page, press an example and then **Predict**. The button "Invalid input" shows how wrong input is handled.
-
-`POST /predict` takes the last 18 values (3 hours) of power and wind speed, the current wind direction and the minutes since the last restart (or `null`), and returns the forecast in kW.
-
-## Data
-
-Kelmarsh wind farm data, version 4 (six Senvion MM92 turbines, 2.05 MW each), CC BY 4.0: https://zenodo.org/records/16807551
-
-We use all six turbines and the years 2019 and 2020. See `data/README.md` for the files to download.
-
-## Project structure
-
-```
-report.pdf, slides.pdf     report and presentation
-notebooks/                 01 to 10, run in order
-models/pipeline.pkl        preprocessing + trained models, used by the app
-app/backend/main.py        FastAPI service
-app/frontend/index.html    web page
-src/                       data loading, features, models (written from scratch), metrics, pipeline
-configs/                   split plan, chosen settings, chosen history
-data/                      data/README.md (download link), data_dictionary.csv
-reports/                   report text, result tables and figures
+```sh
+pip install ".[api]"
+uvicorn api.main:app        # the page at http://127.0.0.1:8000, the API at /docs
 ```
 
-## Run the notebooks (only to train again)
+```python
+from windpower.pipeline import ForecastPipeline
 
-Download the data first (see `data/README.md`). Then, on Windows (on Linux or Mac use `../.venv/bin/python`):
-
+model = ForecastPipeline.load("web/model.json")
+model.predict(power, wind, direction=216, minutes_since_restart=20)  # 18 readings each, oldest first
+# {'forecast_kw': 650.1, 'fixed_history_kw': 595.6, 'typical_error_kw': 121.9, ...}
 ```
-cd notebooks
-..\.venv\Scripts\python -m jupyter nbconvert --to notebook --execute --inplace 01_load_data.ipynb 02_interruptions.ipynb 03_eda.ipynb 04_split_and_features.ipynb 05_baselines.ipynb 06_selective_history.ipynb 07_final_test.ipynb 08_pipeline_diagram.ipynb 09_save_pipeline.ipynb 10_explain_model.ipynb
+
+With Docker: `docker build -t windpower . && docker run -p 8000:8000 windpower`
+
+## Repeat the study
+
+Put the two archives named in [data/README.md](data/README.md) in `data/raw`, then:
+
+```sh
+python -m windpower.study --raw data/raw
 ```
 
-This takes about 20 minutes on a CPU (Ryzen 7 7435HS, 16 GB RAM). No GPU is needed.
+It takes about 20 minutes on a laptop, without a GPU, and rewrites `configs/`, `results/` and `web/model.json`. The [notebooks](notebooks) show the same steps with the exploration around them.
+
+## What is where
+
+| Folder | |
+|---|---|
+| `windpower/` | Reading the archives, features, models, errors, the study and the saved pipeline |
+| `web/` | The page. It runs the same trees in JavaScript, with no server |
+| `api/` | The FastAPI service |
+| `tests/` | 20 tests, among them: Python and the browser give the same forecast on 400 random cases |
+| `notebooks/` | Ten notebooks, from raw data to why the model gave one forecast |
+| `results/` | Every table behind the numbers above |
+| `docs/` | Report, slides and figures |
+
+## Limits
+
+One wind farm and two years. 109 restarts is a small sample, so the 2% could be luck. No weather forecast is used. At 30 minutes, "no change from now" is hard to beat on average error; the models win on large errors (10.5% against 11.1% of capacity, root mean square). The model was not tested on other turbine types.
+
+## Team
+
+| | |
+|---|---|
+| Mustafa Nabil (lead) | Problem, related work, data loading |
+| Ahmed Alham Mahmoud | Features, ridge and boosting from scratch, choice of history |
+| Mohamed Osama Emara | Stops and event log, exploration, explanation of the model |
+| Omar Ahmed Wafik | Final test, saved pipeline, first service and page |
+
+Data: [Kelmarsh wind farm](https://zenodo.org/records/16807551), Cubico Sustainable Investments, CC BY 4.0. Typeface: Hanken Grotesk, [SIL Open Font License](web/fonts/OFL.txt).

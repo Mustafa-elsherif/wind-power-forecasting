@@ -1,0 +1,1 @@
+The report and slides were written for the first version of this project ([commit 416b920](https://github.com/Mustafa-elsherif/wind-power-forecasting/tree/416b920)), so the file names in them are those of that version. The numbers are the same: the models have not changed.

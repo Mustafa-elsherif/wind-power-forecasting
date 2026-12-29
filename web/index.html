@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wind turbine power, 30 minutes ahead</title>
+<meta name="description" content="A forecast for one turbine from its last three hours. Drag the readings and watch it change. After a stop, should a model still trust what came before?">
+<meta property="og:title" content="Wind turbine power, 30 minutes ahead">
+<meta property="og:description" content="Drag three hours of turbine readings and watch the forecast change. After a stop, should a model still trust what came before?">
+<meta property="og:image" content="https://mustafa-elsherif.github.io/wind-power-forecasting/preview.jpg">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1e25" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M15 14h2l1 17h-4z' fill='%23577'/><g fill='%23c9501c'><path id='b' d='M16 12.500 14.500 9 16 0l1.500 9z'/><use href='%23b' transform='rotate(120 16 12.500)'/><use href='%23b' transform='rotate(240 16 12.500)'/></g></svg>">
+<link rel="preload" href="fonts/hanken-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>How much power will this turbine make in half an hour?</h1>
+  <p>The model sees the last three hours of one turbine at Kelmarsh, England. If the turbine has just come back from a stop, the readings from before the stop may mislead it. Here are two models side by side: one keeps them, one forgets the old power.</p>
+</header>
+
+<main>
+<section class="lab" aria-label="Try the forecast">
+  <div class="controls">
+    <fieldset id="examples"><legend>Readings from the test period</legend></fieldset>
+    <label class="slider" for="restart"><span>Came back from a stop</span>
+      <input id="restart" type="range" min="0" max="180" step="10">
+      <output id="restart-text" for="restart"></output></label>
+    <label class="slider" for="direction"><span>Wind from</span>
+      <input id="direction" type="range" min="0" max="359" step="1">
+      <output id="direction-text" for="direction"></output></label>
+  </div>
+
+  <div class="answers" aria-live="polite">
+    <div class="answer forgets"><b id="selective">…</b><span>forgetting the power from before the stop</span></div>
+    <div class="answer keeps"><b id="fixed">…</b><span>keeping all three hours</span></div>
+    <div class="answer real" id="real"><b id="actual">…</b><span>what the turbine then made</span></div>
+  </div>
+
+  <div id="charts"></div>
+  <p class="note" id="note">Drag any reading up or down, or focus one and use the arrow keys. The forecast runs in your browser.</p>
+</section>
+
+<section>
+  <h2>Forgetting helps a little after a restart, and hurts during a stop</h2>
+  <p>Mean error in kW over July to December 2020, months that no model had seen: 156,568 forecasts for six turbines of 2,050 kW. Shorter is better.</p>
+  <div class="scroll">
+  <table id="results">
+    <thead><tr><th scope="col">Model</th><th scope="col">Normal running</th><th scope="col">After a restart, 3 hours</th><th scope="col">While stopped</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">No change from now</th><td>149.7</td><td>124.3</td><td>11.8</td></tr>
+      <tr><th scope="row">Ridge, keeps everything</th><td>146.5</td><td>129.9</td><td>84.2</td></tr>
+      <tr class="keeps"><th scope="row">Boosted trees, keep everything</th><td>145.9</td><td>124.4</td><td>111.5</td></tr>
+      <tr class="forgets"><th scope="row">Boosted trees, forget the old power</th><td>145.9</td><td>121.9</td><td>147.4</td></tr>
+      <tr><th scope="row">Boosted trees, forget power and wind</th><td>145.9</td><td>121.7</td><td>158.1</td></tr>
+      <tr><th scope="row">Boosted trees, told when the turbine is stopped</th><td>145.9</td><td>122.5</td><td>97.2</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="columns">
+    <p>After a restart, dropping the old power cut the error from 124.4 to 121.9 kW, about 2%. It was closer after 42% of the 109 restarts and further off after 39%, so this is a small effect and not a safe rule.</p>
+    <p>Dropping the old wind changed almost nothing. The wind keeps blowing while a turbine stands still, so those readings stay true.</p>
+    <p>Telling the model that the turbine is stopped did almost as well after restarts and far better during stops. For a control room, that is the version to start from.</p>
+  </div>
+</section>
+
+<section>
+  <h2>How it was tested</h2>
+  <div class="columns">
+    <p><b>Data.</b> 631,584 ten-minute readings from the six turbines over 2019 and 2020, with 642 stops of ten minutes or more taken from the turbines’ own event log.</p>
+    <p><b>Order in time.</b> Trained on 2019. Settings chosen on January to June 2020, and what to forget on blocks inside 2019. The second half of 2020 was scored once.</p>
+    <p><b>Models.</b> Ridge regression and gradient boosting, written from scratch in NumPy. The page runs the same 200 trees, and a test holds it to the same answers as the Python version.</p>
+  </div>
+  <p class="limits"><b>What it cannot tell you.</b> One wind farm and two years. No weather forecast goes in, so a front that has not reached the turbine is invisible. “No change from now” is hard to beat at this range: the models win on large errors, not on the average one.</p>
+</section>
+</main>
+
+<footer>
+  <p>Built by Mustafa Nabil (lead), Ahmed Alham Mahmoud, Mohamed Osama Emara and Omar Ahmed Wafik.</p>
+  <p class="links"><a href="https://github.com/Mustafa-elsherif/wind-power-forecasting">Source code</a> <a href="https://github.com/Mustafa-elsherif/wind-power-forecasting/blob/main/docs/report.pdf">Report</a> <a href="https://github.com/Mustafa-elsherif/wind-power-forecasting/blob/main/docs/slides.pdf">Slides</a></p>
+  <p>Data: <a href="https://zenodo.org/records/16807551">Kelmarsh wind farm</a>, Cubico Sustainable Investments, CC BY 4.0.</p>
+</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
