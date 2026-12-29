@@ -30,7 +30,7 @@ jobs:
       - run: docker build -t windpower .
       - run: |
           docker run -d -p 8000:8000 windpower
-          curl --retry 15 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8000/health
+          curl --retry 15 --retry-all-errors --retry-delay 1 -fsS http://127.0.0.1:8000/health
           curl -fsS http://127.0.0.1:8000/ | grep -q "<title>"
   publish:
     needs: [test, container]
